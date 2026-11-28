@@ -32,6 +32,25 @@ public partial class IoTests
 	}
 	private ITestOutputHelper OutputHelper { get; }
 
+
+	[Fact]
+	public void DealsWithCaseSensitivity()
+	{
+		var f = new FileInfo(@"bsFiles/bsFilesSelf/pass-a_matching_entity_should_pass.ids");
+		var x = Xids.Load(f);
+		x.Should().NotBeNull();
+
+		var spec = x.AllSpecifications().First();
+		var tpf = spec.Applicability.Facets.OfType<IfcTypeFacet>().First();
+		tpf.Should().NotBeNull();
+		tpf.IfcType.Should().NotBeNull();
+
+		var log = GetXunitLogger();
+		tpf.IfcType!.IsSatisfiedBy("IfcWall", false, log).Should().BeTrue();
+		tpf.IfcType.IsSatisfiedBy("IFCWALL", false, log).Should().BeFalse();
+		tpf.IfcType.IsSatisfiedBy("IFCWALL", true, log).Should().BeTrue();
+	}
+
 	[Fact]
 	public void CanIgnoreAnnotationsInRestriction()
 	{

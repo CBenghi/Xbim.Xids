@@ -181,6 +181,7 @@ namespace Xbim.InformationSpecifications
 					spec.Requirement.RequirementOptions = null;
 
 			}
+			unpersisted.Cleanup();
 			return unpersisted;
 		}
 
