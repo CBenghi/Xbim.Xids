@@ -40,7 +40,7 @@ public class HelpersTests
 	[Fact]
 	public void RandomCreationPassesAudit()
 	{
-		var x = SampleXidsFactory.CreateXids()
+		var x = SampleXidsFactory.CreateXids(seed: 42)
 			.WithRandomSpecifications(100, true)
 			.Build();
 		using var memoryStream = new System.IO.MemoryStream();

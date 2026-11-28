@@ -745,7 +745,10 @@ public static class SampleXidsFactory
 			if (psets.Any())
 			{
 				var pset = Faker.PickRandom(psets.ToList());
-				var props = pset.Properties.OfType<SingleValuePropertyType>();
+				var props = pset.Properties.OfType<SingleValuePropertyType>()
+					.Where(p => SchemaInfo.AllDataTypes.Any(d =>
+						d.ValidSchemaVersions.HasFlag(schema.Version) &&
+						d.IfcDataTypeClassName.Equals(p.DataType, StringComparison.OrdinalIgnoreCase)));
 				if (props.Any())
 				{
 					var prop = Faker.PickRandom(props.ToList());
