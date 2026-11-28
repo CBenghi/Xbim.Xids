@@ -16,17 +16,17 @@ namespace Xbim.InformationSpecifications.Helpers;
 /// </summary>
 public static class SampleXidsFactory
 {
-	private static readonly XidsFaker Faker = new();
-
 	/// <summary>
 	/// Generates a Xids instance with specifications that demonstrate attribute constraints, which are generated based on the attributes defined in the IFC schema. 
 	/// The specifications will include constraints for attributes of types that are valid for the specified schema version. 
 	/// This allows for testing and demonstration of how attribute constraints can be represented in Xids based on the underlying IFC schema definitions.
 	/// </summary>
-	public static Xids CreateWithAttributeSpecifications(IfcSchemaVersions schema)
+	public static Xids CreateWithAttributeSpecifications(IfcSchemaVersions schema, int? seed = null)
 	{
-		Xids xids = PrepareBasicXids();
-		AddDistinctBackingAttributeSpecifications(xids, schema); // from create with datatypes 
+		var generator = new Generator(seed);
+		Xids xids = generator.PrepareBasicXids();
+		generator.AddDistinctBackingAttributeSpecifications(xids, schema); // from create with datatypes 
+		DeduplicateFacetGroups(xids);
 		return xids;
 	}
 
@@ -34,17 +34,19 @@ public static class SampleXidsFactory
 	/// <summary>
 	/// Generates a Xids instance with specifications that demonstrate measure property constraints, and type based constraints besed on the provided schemas.
 	/// </summary>
-	public static Xids CreateWithDataTypes(IfcSchemaVersions schema, bool addMeasures = true, bool addIfcTypesValues = true)
+	public static Xids CreateWithDataTypes(IfcSchemaVersions schema, bool addMeasures = true, bool addIfcTypesValues = true, int? seed = null)
 	{
-		Xids xids = PrepareBasicXids();
+		var generator = new Generator(seed);
+		Xids xids = generator.PrepareBasicXids();
 		if (addMeasures)
 		{
-			AddAllMeasurePropertySpecifications(xids, schema); // from create with datatypes 
+			generator.AddAllMeasurePropertySpecifications(xids, schema); // from create with datatypes 
 		}
 		if (addIfcTypesValues)
 		{
-			AddAllIfcTypePropertySpecifications(xids, schema); // from create with datatypes 
+			generator.AddAllIfcTypePropertySpecifications(xids, schema); // from create with datatypes 
 		}
+		DeduplicateFacetGroups(xids);
 		return xids;
 	}
 
@@ -54,18 +56,87 @@ public static class SampleXidsFactory
 	/// <param name="specificationCount">The number of specifications to create. Default is 3.</param>
 	/// <param name="retainBuildingSmartOnly">Indicates whether to exclude the referenced building unit facet and retain only BuildingSmart-compliant content.
 	/// Default is false.</param>
+	/// <param name="seed">Optional random seed for deterministic generation.</param>
 	/// <returns>A configured Xids instance.</returns>
-	public static Xids Create(int specificationCount = 3, bool retainBuildingSmartOnly = false)
+	public static Xids Create(int specificationCount = 3, bool retainBuildingSmartOnly = false, int? seed = null)
 	{
-		Xids xids = PrepareBasicXids();
+		var generator = new Generator(seed);
+		Xids xids = generator.PrepareBasicXids();
 		for (int i = 0; i < specificationCount; i++)
-			AddSpecification(xids, i, retainBuildingSmartOnly);
+			generator.AddSpecification(xids, i, retainBuildingSmartOnly);
+		DeduplicateFacetGroups(xids);
 		return xids;
 	}
 
-	private static Dictionary<IfcSchemaVersions, FacetGroup> referenceFacets = new();
+	/// <summary>
+	/// Creates a new <see cref="SampleXidsBuilderContext"/> that can be composed
+	/// using the fluent extension methods on <see cref="SampleXidsBuilderExtensions"/>.
+	/// </summary>
+	/// <param name="seed">Optional random seed for deterministic generation.</param>
+	public static SampleXidsBuilderContext CreateXids(int? seed = null)
+	{
+		var generator = new Generator(seed);
+		return new SampleXidsBuilderContext(generator.PrepareBasicXids(), generator);
+	}
 
-	private static FacetGroup GetOrMakeReferenceFacet(SchemaInfo schema, Xids xidsContext)
+	internal static void DeduplicateFacetGroups(Xids xids)
+	{
+		var canonical = new List<FacetGroup>();
+		foreach (var spec in xids.AllSpecifications())
+		{
+			if (spec.Applicability is not null)
+			{
+				var existing = canonical.FirstOrDefault(g =>
+					g.RequirementOptions is null &&
+					g.Description == spec.Applicability.Description &&
+					g.Facets.FilterMatch(spec.Applicability.Facets));
+				if (existing is not null)
+					spec.Applicability = existing;
+				else
+					canonical.Add(spec.Applicability);
+			}
+			if (spec.Requirement is not null)
+			{
+				var existing = canonical.FirstOrDefault(g =>
+					g.Description == spec.Requirement.Description &&
+					g.Facets.FilterMatch(spec.Requirement.Facets) &&
+					RequirementOptionsEqual(g.RequirementOptions, spec.Requirement.RequirementOptions));
+				if (existing is not null)
+					spec.Requirement = existing;
+				else
+					canonical.Add(spec.Requirement);
+			}
+		}
+		xids.Purge();
+	}
+
+	private static bool RequirementOptionsEqual(
+		IList<RequirementCardinalityOptions>? a,
+		IList<RequirementCardinalityOptions>? b)
+	{
+		if (a is null && b is null)
+			return true;
+		if (a is null || b is null || a.Count != b.Count)
+			return false;
+		for (int i = 0; i < a.Count; i++)
+		{
+			if (a[i].RelatedFacetCardinality != b[i].RelatedFacetCardinality)
+				return false;
+		}
+		return true;
+	}
+
+	internal sealed partial class Generator
+	{
+		private readonly XidsFaker Faker;
+		private readonly Dictionary<IfcSchemaVersions, FacetGroup> referenceFacets = new();
+
+		internal Generator(int? seed = null)
+		{
+			Faker = new XidsFaker(seed);
+		}
+
+	private FacetGroup GetOrMakeReferenceFacet(SchemaInfo schema, Xids xidsContext)
 	{
 		if (referenceFacets.TryGetValue(schema.Version, out var existing))
 			return existing;
@@ -85,13 +156,7 @@ public static class SampleXidsFactory
 		return referencedFacet;
 	}
 
-	/// <summary>
-	/// Creates a new <see cref="SampleXidsBuilderContext"/> that can be composed
-	/// using the fluent extension methods on <see cref="SampleXidsBuilderExtensions"/>.
-	/// </summary>
-	public static SampleXidsBuilderContext CreateXids() => new SampleXidsBuilderContext(PrepareBasicXids());
-
-	internal static Xids PrepareBasicXids()
+	internal Xids PrepareBasicXids()
 	{
 		var xids = new Xids
 		{
@@ -116,7 +181,7 @@ public static class SampleXidsFactory
 		return xids;
 	}
 
-	internal static void AddDistinctBackingAttributeSpecifications(Xids xids, IfcSchemaVersions schemaRequest)
+	internal void AddDistinctBackingAttributeSpecifications(Xids xids, IfcSchemaVersions schemaRequest)
 	{
 		var schemas = SchemaInfo.GetSchemas(schemaRequest);
 		foreach (var schema in schemas)
@@ -149,7 +214,7 @@ public static class SampleXidsFactory
 		}
 	}
 
-	internal static void AddAllIfcTypePropertySpecifications(Xids xids, IfcSchemaVersions ids_schema)
+	internal void AddAllIfcTypePropertySpecifications(Xids xids, IfcSchemaVersions ids_schema)
 	{
 		var sInfo = SchemaInfo.GetSchemas(ids_schema).First();
 		// get all the types in the schema and create a spec for each
@@ -169,7 +234,7 @@ public static class SampleXidsFactory
 		}
 	}
 
-	private static Specification? AddSpecification(Xids xids, string attributeName, string backingIfc, SchemaInfo schema)
+	private Specification? AddSpecification(Xids xids, string attributeName, string backingIfc, SchemaInfo schema)
 	{
 		var att = schema.GetAttributesXsdTypes([attributeName]).FirstOrDefault();
 		if (att == null)
@@ -208,7 +273,7 @@ public static class SampleXidsFactory
 		return t;
 	}
 
-	internal static void AddAllMeasurePropertySpecifications(Xids xids, IfcSchemaVersions ids_schema)
+	internal void AddAllMeasurePropertySpecifications(Xids xids, IfcSchemaVersions ids_schema)
 	{
 		var sInfo = SchemaInfo.GetSchemas(ids_schema).First();
 		// get all the types in the schema and create a spec for each
@@ -223,7 +288,7 @@ public static class SampleXidsFactory
 		}
 	}
 
-	private static Specification? AddSpecification(Xids xids, IfcDataTypeInformation type, IfcSchemaVersions ids_schema)
+	private Specification? AddSpecification(Xids xids, IfcDataTypeInformation type, IfcSchemaVersions ids_schema)
 	{
 		if (type.IfcDataTypeClassName == "IFCBINARY")
 			return null;
@@ -253,7 +318,7 @@ public static class SampleXidsFactory
 		return spec;
 	}
 
-	private static IEnumerable<IValueConstraintComponent> GetTypeConstraints(NetTypeName thistype)
+	private IEnumerable<IValueConstraintComponent> GetTypeConstraints(NetTypeName thistype)
 	{
 		if (thistype == NetTypeName.Undefined)
 			yield break;
@@ -296,7 +361,7 @@ public static class SampleXidsFactory
 		}
 	}
 
-	private static IfcPropertyFacet CreatePropertyFacet(IfcDataTypeInformation type)
+	private IfcPropertyFacet CreatePropertyFacet(IfcDataTypeInformation type)
 	{
 		var t = new IfcPropertyFacet
 		{
@@ -307,7 +372,7 @@ public static class SampleXidsFactory
 		return t;
 	}
 
-	private static IEnumerable<object> GetValues(NetTypeName thistype)
+	private IEnumerable<object> GetValues(NetTypeName thistype)
 	{
 		if (thistype == NetTypeName.String)
 		{
@@ -377,7 +442,7 @@ public static class SampleXidsFactory
 		}
 	}
 
-	private static Specification AddSpecification(Xids xids, IfcMeasureInformation measure, IfcSchemaVersions ids_schema)
+	private Specification AddSpecification(Xids xids, IfcMeasureInformation measure, IfcSchemaVersions ids_schema)
 	{
 		var xids_schema = IfcSchemaVersionHelper.FromIds(ids_schema);
 		var spec = xids.PrepareSpecification(xids_schema);
@@ -409,7 +474,7 @@ public static class SampleXidsFactory
 		return spec;
 	}
 
-	internal static Specification AddSpecification(Xids xids, int index, bool retainBuildingSmartOnly)
+	internal Specification AddSpecification(Xids xids, int index, bool retainBuildingSmartOnly)
 	{
 		var schema = Faker.PickRandom([IfcSchemaVersion.IFC2X3, IfcSchemaVersion.IFC4, IfcSchemaVersion.IFC4X3]);
 		var spec = xids.PrepareSpecification([schema]);
@@ -462,7 +527,7 @@ public static class SampleXidsFactory
 		return spec;
 	}
 
-	private static IEnumerable<IFacet> GetFacetOptions(bool retainBuildingSmartOnly, ValueConstraint? ifcType, SchemaInfo schema, Xids xidsContext)
+	private IEnumerable<IFacet> GetFacetOptions(bool retainBuildingSmartOnly, ValueConstraint? ifcType, SchemaInfo schema, Xids xidsContext)
 	{
 		yield return CreateClassificationFacet(ifcType);
 		yield return CreatePropertyFacet(ifcType, schema);
@@ -477,7 +542,7 @@ public static class SampleXidsFactory
 		}
 	}
 
-	private static DocumentFacet CreateDocumentFacet() =>
+	private DocumentFacet CreateDocumentFacet() =>
 		new()
 		{
 			DocName = $"{Faker.Construction.Activity()} instructions",
@@ -487,7 +552,7 @@ public static class SampleXidsFactory
 			DocPurpose = $"Satisfy {Faker.Construction.Role()} documentation requirements as well."
 		};
 
-	private static IfcRelationFacet CreateRelationFacet(SchemaInfo schema, Xids xidsContext)
+	private IfcRelationFacet CreateRelationFacet(SchemaInfo schema, Xids xidsContext)
 	{
 		return new IfcRelationFacet
 		{
@@ -496,14 +561,15 @@ public static class SampleXidsFactory
 		};
 	}
 
-	private static MaterialFacet CreateMaterialFacet() =>
+	private MaterialFacet CreateMaterialFacet() =>
 		new()
 		{
-			Value = $"{Faker.Construction.MaterialAdjective()} {Faker.Construction.Material()} {DateTime.Now.Millisecond}"
+			Value = $"{Faker.Construction.MaterialAdjective()} {Faker.Construction.Material()} {Faker.RandomInt(0, 999)}"
 		};
+	}
 
 	/// <summary>
-	/// Provides simplisitic mappings between a few IFC entity types and industry classification systems.
+	/// Provides simplistic mappings between a few IFC entity types and industry classification systems.
 	/// </summary>
 	public static readonly (string IfcEntity, string System, string Code, string Description)[] KnownClassifications =
 	[
@@ -596,7 +662,9 @@ public static class SampleXidsFactory
 		("IfcDoor", "MasterFormat (CSI)", "08 33 00", "Coiling doors and grilles"),
 	];
 
-	private static IfcClassificationFacet CreateClassificationFacet(ValueConstraint? ifcType)
+	internal sealed partial class Generator
+	{
+	private IfcClassificationFacet CreateClassificationFacet(ValueConstraint? ifcType)
 	{
 		if (ifcType is not null && ifcType.IsSingleExact<string>(out var typeName))
 		{
@@ -619,7 +687,7 @@ public static class SampleXidsFactory
 		};
 	}
 
-	private static IfcTypeFacet CreateTypeFacet(SchemaInfo schema)
+	private IfcTypeFacet CreateTypeFacet(SchemaInfo schema)
 	{
 		var typeName = Faker.PickRandom(["IfcWall", "IfcBeam", "IfcSlab", "IfcColumn", "IfcDoor"]);
 		var t = new IfcTypeFacet
@@ -636,7 +704,7 @@ public static class SampleXidsFactory
 		return t;
 	}
 
-	private static IfcPropertyFacet CreatePropertyFacet(IfcMeasureInformation measure, bool addValue)
+	private IfcPropertyFacet CreatePropertyFacet(IfcMeasureInformation measure, bool addValue)
 	{
 		var thisPropertyFacet = new IfcPropertyFacet
 		{
@@ -654,7 +722,7 @@ public static class SampleXidsFactory
 		return thisPropertyFacet;
 	}
 
-	private static ValueConstraint? CreateRandomRange()
+	private ValueConstraint? CreateRandomRange()
 	{
 		var ret = new ValueConstraint(NetTypeName.Double);
 		ret.AddAccepted(new RangeConstraint(
@@ -666,7 +734,7 @@ public static class SampleXidsFactory
 		return ret;
 	}
 
-	private static IfcPropertyFacet CreatePropertyFacet(ValueConstraint? ifcType, SchemaInfo schema)
+	private IfcPropertyFacet CreatePropertyFacet(ValueConstraint? ifcType, SchemaInfo schema)
 	{
 		var standardProp = Faker.RandomBool();
 
@@ -705,7 +773,7 @@ public static class SampleXidsFactory
 		return t;
 	}
 
-	private static ValueConstraint? GetPropertyValue(string dataType)
+	private ValueConstraint? GetPropertyValue(string dataType)
 	{
 		if (dataType == null)
 			return null;
@@ -832,7 +900,7 @@ public static class SampleXidsFactory
 		return retValue;
 	}
 
-	private static AttributeFacet CreateAttributeFacet(ValueConstraint? ifcType, SchemaInfo schema)
+	private AttributeFacet CreateAttributeFacet(ValueConstraint? ifcType, SchemaInfo schema)
 	{
 		var t =
 		new AttributeFacet
@@ -845,7 +913,7 @@ public static class SampleXidsFactory
 
 	private static readonly IList<PartOfFacet.PartOfRelation> partOfRelations = [.. Enum.GetValues(typeof(PartOfFacet.PartOfRelation)).Cast<PartOfFacet.PartOfRelation>()];
 
-	private static PartOfFacet CreatePartOfFacet(SchemaInfo schema)
+	private PartOfFacet CreatePartOfFacet(SchemaInfo schema)
 	{
 		var rel = Faker.PickRandom(partOfRelations);
 		var t = rel switch
@@ -863,5 +931,6 @@ public static class SampleXidsFactory
 			EntityType = new IfcTypeFacet() { IfcType = t },
 			EntityRelation = rel.ToString(),
 		};
+	}
 	}
 }

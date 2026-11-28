@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using Xbim.InformationSpecifications;
@@ -7,8 +7,13 @@ namespace Xbim.InformationSpecifications.Helpers
 {
 	internal class XidsFaker
 	{
-		Random r = new Random();
+		private readonly Random r;
 		ConcurrentDictionary<string, FakerContainer> _containers = new();
+
+		public XidsFaker(int? seed = null)
+		{
+			r = seed.HasValue ? new Random(seed.Value) : new Random();
+		}
 
 		private FakerContainer GetContainer(string name, XidsFaker faker)
 		{

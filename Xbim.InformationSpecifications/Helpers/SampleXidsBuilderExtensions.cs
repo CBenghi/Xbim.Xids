@@ -26,7 +26,7 @@ public static class SampleXidsBuilderExtensions
 		this SampleXidsBuilderContext ctx,
 		IfcSchemaVersions schema = IfcSchemaVersions.Ifc4)
 	{
-		SampleXidsFactory.AddDistinctBackingAttributeSpecifications(ctx.Xids, schema); // from the fluent creator
+		ctx.Generator.AddDistinctBackingAttributeSpecifications(ctx.Xids, schema); // from the fluent creator
 		return ctx;
 	}
 
@@ -37,7 +37,7 @@ public static class SampleXidsBuilderExtensions
 		this SampleXidsBuilderContext ctx,
 		IfcSchemaVersions schema = IfcSchemaVersions.Ifc4)
 	{
-		SampleXidsFactory.AddAllMeasurePropertySpecifications(ctx.Xids, schema); // from the fluent creator
+		ctx.Generator.AddAllMeasurePropertySpecifications(ctx.Xids, schema); // from the fluent creator
 		return ctx;
 	}
 
@@ -48,7 +48,7 @@ public static class SampleXidsBuilderExtensions
 		this SampleXidsBuilderContext ctx,
 		IfcSchemaVersions schema = IfcSchemaVersions.Ifc4)
 	{
-		SampleXidsFactory.AddAllIfcTypePropertySpecifications(ctx.Xids, schema); // from the fluent creator
+		ctx.Generator.AddAllIfcTypePropertySpecifications(ctx.Xids, schema); // from the fluent creator
 		return ctx;
 	}
 
@@ -66,12 +66,16 @@ public static class SampleXidsBuilderExtensions
 		bool retainBuildingSmartOnly = false)
 	{
 		for (int i = 0; i < count; i++)
-			SampleXidsFactory.AddSpecification(ctx.Xids, i, retainBuildingSmartOnly); // from the fluent creator
+			ctx.Generator.AddSpecification(ctx.Xids, i, retainBuildingSmartOnly); // from the fluent creator
 		return ctx;
 	}
 
 	/// <summary>
 	/// Returns the composed <see cref="Xids"/> instance.
 	/// </summary>
-	public static Xids Build(this SampleXidsBuilderContext ctx) => ctx.Xids;
+	public static Xids Build(this SampleXidsBuilderContext ctx)
+	{
+		SampleXidsFactory.DeduplicateFacetGroups(ctx.Xids);
+		return ctx.Xids;
+	}
 }

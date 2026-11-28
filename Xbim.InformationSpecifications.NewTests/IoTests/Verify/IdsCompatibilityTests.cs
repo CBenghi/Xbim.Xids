@@ -1,4 +1,4 @@
-﻿using AwesomeAssertions;
+using AwesomeAssertions;
 using IdsLib.IfcSchema;
 using Microsoft.Extensions.Logging;
 using System;
@@ -153,7 +153,7 @@ public class IdsCompatibilityTests
 			foreach (var measuresOrDataTypes in opts)
 			{
 				var nm = measuresOrDataTypes ? "Measures" : "DataTypes";
-				var x = SampleXidsFactory.CreateWithDataTypes(version, measuresOrDataTypes, !measuresOrDataTypes);
+				var x = SampleXidsFactory.CreateWithDataTypes(version, measuresOrDataTypes, !measuresOrDataTypes, seed: 42);
 				string displayName = $"{idsIndex++:D4}_{nm}.1.json";
 				x.SaveAsJson(displayName);
 				theoryData.Add(displayName);
@@ -162,7 +162,7 @@ public class IdsCompatibilityTests
 
 		foreach (var schema in schemas)
 		{
-			var xids = SampleXidsFactory.CreateXids()
+			var xids = SampleXidsFactory.CreateXids(seed: 42)
 			.WithDistinctAttributeTypeSpecifications(schema)
 			.WithPropertiesOfMeasures(schema)
 			.WithPropertiesOfIfcTypes(schema)
