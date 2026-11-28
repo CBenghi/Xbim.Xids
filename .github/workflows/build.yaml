@@ -19,6 +19,10 @@ jobs:
 
     runs-on: ubuntu-latest  # For a list of available runner types, refer to https://help.github.com/en/actions/reference/workflow-syntax-for-github-actions#jobsjob_idruns-on
 
+    permissions:
+      id-token: write
+      contents: read
+
     steps:
     - uses: actions/checkout@v6
     - name: Setup .NET
@@ -28,9 +32,15 @@ jobs:
     - name: Restore dependencies
       run: dotnet restore
     - name: Build
-      run: dotnet build --no-restore
+      run: dotnet build -c ${{ matrix.configuration }} --no-restore
     - name: Test
-      run: dotnet test --no-build --verbosity normal
+      run: dotnet test -c ${{ matrix.configuration }} --no-build --verbosity normal
+    - name: NuGet Login
+      if: (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/preview' && github.event_name == 'workflow_dispatch')) && github.event_name != 'pull_request'
+      uses: NuGet/login@v1
+      id: login
+      with:
+        user: CBenghi
     - name: Publish
       if: (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/preview' && github.event_name == 'workflow_dispatch')) && github.event_name != 'pull_request' ## only on main, or manual dispatch on preview
-      run: dotnet nuget push **\*.nupkg -s https://api.nuget.org/v3/index.json -k ${{secrets.NUGET_API_KEY}} --skip-duplicate --force-english-output
+      run: dotnet nuget push "**/*.nupkg" -s https://api.nuget.org/v3/index.json -k ${{ steps.login.outputs.NUGET_API_KEY }} --skip-duplicate --force-english-output
