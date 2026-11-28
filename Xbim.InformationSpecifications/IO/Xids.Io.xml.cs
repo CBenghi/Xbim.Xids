@@ -1,4 +1,4 @@
-﻿#pragma warning disable IDE0028
+#pragma warning disable IDE0028
 using IdsLib.IdsSchema.XsNodes;
 using IdsLib.IfcSchema;
 using Microsoft.Extensions.Logging;
@@ -93,7 +93,7 @@ namespace Xbim.InformationSpecifications
 		/// <returns>An enum determining if XML or ZIP files were written</returns>
 		public ExportedFormat ExportBuildingSmartIDS(Stream destinationStream, ILogger? logger = null)
 		{
-			Cleanup();
+			Cleanup(IfcTypeCaseMode.Preserve);
 			if (SpecificationsGroups.Count == 0)
 				return ExportedFormat.XML;
 			if (SpecificationsGroups.Count == 1)
@@ -544,7 +544,7 @@ namespace Xbim.InformationSpecifications
 #pragma warning restore IDE0060 // Remove unused parameter
 
 		/// <summary>
-		/// Should use <see cref="LoadBuildingSmartIDS(Stream, ILogger?)"/> instead.
+		/// Should use <see cref="LoadBuildingSmartIDS(Stream, ILogger?, XidsLoadOptions?)"/> instead.
 		/// </summary>
 		[Obsolete("Use LoadBuildingSmartIDS instead.")]
 		public static Xids? ImportBuildingSmartIDS(Stream stream, ILogger? logger = null)
@@ -557,8 +557,9 @@ namespace Xbim.InformationSpecifications
 		/// </summary>
 		/// <param name="stream">The XML or ZIP source stream to parse.</param>
 		/// <param name="logger">The logger to send any errors and warnings to.</param>
+		/// <param name="options">Optional load options controlling normalization behavior.</param>
 		/// <returns>an XIDS or null if it could not be read.</returns>
-		public static Xids? LoadBuildingSmartIDS(Stream stream, ILogger? logger = null)
+		public static Xids? LoadBuildingSmartIDS(Stream stream, ILogger? logger = null, XidsLoadOptions? options = null)
 		{
 			if (IsZipped(stream))
 			{
@@ -572,7 +573,7 @@ namespace Xbim.InformationSpecifications
 						{
 							using var idsStream = entry.Open();
 							var element = XElement.Load(idsStream);
-							LoadBuildingSmartIDS(element, logger, xids);
+							LoadBuildingSmartIDS(element, logger, xids, options);
 						}
 					}
 					catch (Exception ex)
@@ -589,12 +590,12 @@ namespace Xbim.InformationSpecifications
 			else
 			{
 				var t = XElement.Load(stream);
-				return LoadBuildingSmartIDS(t, logger);
+				return LoadBuildingSmartIDS(t, logger, options: options);
 			}
 		}
 
 		/// <summary>
-		/// Should use <see cref="LoadBuildingSmartIDS(string, ILogger?)"/> instead.
+		/// Should use <see cref="LoadBuildingSmartIDS(string, ILogger?, XidsLoadOptions?)"/> instead.
 		/// </summary>
 		[Obsolete("Use LoadBuildingSmartIDS instead.")]
 		public static Xids? ImportBuildingSmartIDS(string fileName, ILogger? logger = null)
@@ -607,8 +608,9 @@ namespace Xbim.InformationSpecifications
 		/// </summary>
 		/// <param name="fileName">File name of the Xids to load</param>
 		/// <param name="logger">The logger to send any errors and warnings to.</param>
+		/// <param name="options">Optional load options controlling normalization behavior.</param>
 		/// <returns>an XIDS or null if it could not be read.</returns>
-		public static Xids? LoadBuildingSmartIDS(string fileName, ILogger? logger = null)
+		public static Xids? LoadBuildingSmartIDS(string fileName, ILogger? logger = null, XidsLoadOptions? options = null)
 		{
 			if (!File.Exists(fileName))
 			{
@@ -621,7 +623,7 @@ namespace Xbim.InformationSpecifications
 				using var stream = File.OpenRead(fileName);
 				if (IsZipped(stream))
 				{
-					return LoadBuildingSmartIDS(stream, logger);
+					return LoadBuildingSmartIDS(stream, logger, options);
 				}
 				else
 				{
@@ -634,7 +636,7 @@ namespace Xbim.InformationSpecifications
 				try
 				{
 					var main = XElement.Parse(File.ReadAllText(fileName));
-					return LoadBuildingSmartIDS(main, logger);
+					return LoadBuildingSmartIDS(main, logger, options: options);
 				}
 				catch (Exception ex)
 				{
@@ -645,7 +647,7 @@ namespace Xbim.InformationSpecifications
 		}
 
 		/// <summary>
-		/// Should use <see cref="LoadBuildingSmartIDS(XElement, ILogger?, Xids?)"/> instead.
+		/// Should use <see cref="LoadBuildingSmartIDS(XElement, ILogger?, Xids?, XidsLoadOptions?)"/> instead.
 		/// </summary>
 		[Obsolete("Use LoadBuildingSmartIDS instead.")]
 		public static Xids? ImportBuildingSmartIDS(XElement main, ILogger? logger = null)
@@ -659,8 +661,9 @@ namespace Xbim.InformationSpecifications
 		/// <param name="main">the IDS element to load.</param>
 		/// <param name="logger">the logging context</param>
 		/// <param name="ids"></param>
+		/// <param name="options">Optional load options controlling normalization behavior.</param>
 		/// <returns>an entire new XIDS of null on errors</returns>
-		public static Xids? LoadBuildingSmartIDS(XElement main, ILogger? logger = null, Xids? ids = null)
+		public static Xids? LoadBuildingSmartIDS(XElement main, ILogger? logger = null, Xids? ids = null, XidsLoadOptions? options = null)
 		{
 			if (main.Name.LocalName == "ids")
 			{
@@ -683,7 +686,7 @@ namespace Xbim.InformationSpecifications
 						LogUnexpected(sub, main, logger);
 					}
 				}
-				return Finalize(ret);
+				return Finalize(ret, options);
 			}
 			else
 			{

@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
@@ -12,7 +12,7 @@ namespace Xbim.InformationSpecifications
 	public partial class Xids
 	{
 		/// <summary>
-		/// Persists the instance to a file by file name. See the <see cref="LoadFromJson(string, ILogger?)"/> to unpersist.
+		/// Persists the instance to a file by file name. See the <see cref="LoadFromJson(string, ILogger?, XidsLoadOptions?)"/> to unpersist.
 		/// </summary>
 		/// <param name="destinationFile">The file name to write to. WARNING: If the file exists it's overwritten without throwing an error.</param>
 		/// <param name="logger">The logging context to be notified.</param>
@@ -160,8 +160,9 @@ namespace Xbim.InformationSpecifications
 		/// </summary>
 		/// <param name="sourceFile">File name to load the information from</param>
 		/// <param name="logger">The logging context to be notified.</param>
+		/// <param name="options">Optional load options controlling normalization behavior.</param>
 		/// <returns>null if any critical error occurs</returns>
-		public static Xids? LoadFromJson(string sourceFile, ILogger? logger = null)
+		public static Xids? LoadFromJson(string sourceFile, ILogger? logger = null, XidsLoadOptions? options = null)
 		{
 			// todo: 2021: json perhaps not efficient for large files.
 			if (!File.Exists(sourceFile))
@@ -171,7 +172,7 @@ namespace Xbim.InformationSpecifications
 			}
 			var allfile = File.ReadAllText(sourceFile);
 			var t = JsonSerializer.Deserialize<Xids>(allfile, GetJsonSerializerOptions(logger));
-			return Finalize(t);
+			return Finalize(t, options);
 		}
 
 		/// <summary>
@@ -179,12 +180,13 @@ namespace Xbim.InformationSpecifications
 		/// </summary>
 		/// <param name="sourceStream">a readable json stream.</param>
 		/// <param name="logger">The logging context to be notified.</param>
+		/// <param name="loadOptions">Optional load options controlling normalization behavior.</param>
 		/// <returns>null if any critical error occurs</returns>
-		public static async Task<Xids?> LoadFromJsonAsync(Stream sourceStream, ILogger? logger = null)
+		public static async Task<Xids?> LoadFromJsonAsync(Stream sourceStream, ILogger? logger = null, XidsLoadOptions? loadOptions = null)
 		{
 			JsonSerializerOptions options = GetJsonSerializerOptions(logger);
 			var t = await JsonSerializer.DeserializeAsync(sourceStream, typeof(Xids), options) as Xids;
-			return Finalize(t);
+			return Finalize(t, loadOptions);
 		}
 
 	}

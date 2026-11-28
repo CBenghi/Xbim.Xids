@@ -146,9 +146,9 @@ namespace Xbim.InformationSpecifications
 		}
 
 		/// <summary>
-		/// Tries to reconduct IFC class names to CamelCase
+		/// Normalizes IFC class names according to <paramref name="caseMode"/> and updates <see cref="IncludeSubtypes"/>.
 		/// </summary>
-		public void Cleanup()
+		public void Cleanup(IfcTypeCaseMode caseMode = IfcTypeCaseMode.CamelCase)
 		{
 			if (IfcType is not null && IfcType.HasAnyAcceptedValue())
 			{
@@ -157,7 +157,10 @@ namespace Xbim.InformationSpecifications
 				{
 					if (IfcSchemaHelper.TryGetExactClassInfo(item.Value, out var className, out var hasSubtypes))
 					{
-						item.Value = className;
+						if (caseMode == IfcTypeCaseMode.CamelCase)
+							item.Value = className;
+						else if (caseMode == IfcTypeCaseMode.UpperCase)
+							item.Value = className.ToUpperInvariant();
 						if (!hasSubtypes)
 							iCanRemoveSubtypes++;
 					}

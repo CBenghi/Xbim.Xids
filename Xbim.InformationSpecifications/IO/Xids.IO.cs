@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.ObjectModel;
 using System.IO;
@@ -65,14 +65,14 @@ namespace Xbim.InformationSpecifications
 		/// Loads a xids model from any of the suppoerted files.
 		/// </summary>
 		/// <returns>Null if not successful.</returns>
-		public static Xids? Load(FileInfo sourceFile, ILogger? logger = null)
+		public static Xids? Load(FileInfo sourceFile, ILogger? logger = null, XidsLoadOptions? options = null)
 		{
 			if (!sourceFile.Exists)
 				return null;
 			if (IsXidsJson(sourceFile, logger))
-				return Xids.LoadFromJson(sourceFile.FullName, logger);
+				return Xids.LoadFromJson(sourceFile.FullName, logger, options);
 			if (IsBsXml(sourceFile, logger))
-				return Xids.LoadBuildingSmartIDS(sourceFile.FullName, logger);
+				return Xids.LoadBuildingSmartIDS(sourceFile.FullName, logger, options);
 			return null;
 		}
 
@@ -123,18 +123,19 @@ namespace Xbim.InformationSpecifications
 			}
 		}
 
-		private void Cleanup()
+		private void Cleanup(IfcTypeCaseMode? caseMode = null)
 		{
+			var effectiveMode = caseMode ?? Settings.DefaultIfcTypeCase;
 			foreach (var facetGroup in FacetRepository.Collection)
 			{
 				foreach (var facet in facetGroup.Facets.OfType<IFacetCleanup>())
 				{
-					facet.Cleanup();
+					facet.Cleanup(effectiveMode);
 				}
 			}
 		}
 
-		private static Xids? Finalize(Xids? unpersisted)
+		private static Xids? Finalize(Xids? unpersisted, XidsLoadOptions? options = null)
 		{
 			if (unpersisted == null)
 				return null;
@@ -181,7 +182,7 @@ namespace Xbim.InformationSpecifications
 					spec.Requirement.RequirementOptions = null;
 
 			}
-			unpersisted.Cleanup();
+			unpersisted.Cleanup(options?.IfcTypeCase ?? Settings.DefaultIfcTypeCase);
 			return unpersisted;
 		}
 

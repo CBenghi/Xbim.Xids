@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
@@ -295,12 +295,13 @@ namespace Xbim.InformationSpecifications
 		public override int GetHashCode() => 23 + 31 * (EntityRelation, true).GetHashCode() + 31 * base.GetHashCode();
 
 		/// <summary>
-		/// Tries to reconduct IFC class names to CamelCase
+		/// Normalizes IFC class names in <see cref="EntityType"/> according to <paramref name="caseMode"/>.
 		/// </summary>
-		public void Cleanup()
+		public void Cleanup(IfcTypeCaseMode caseMode = IfcTypeCaseMode.CamelCase)
 		{
-			if (EntityType is not null) {
-				EntityType.Cleanup();
+			if (EntityType is not null)
+			{
+				EntityType.Cleanup(caseMode);
 			}
 		}
 	}

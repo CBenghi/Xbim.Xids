@@ -1,4 +1,4 @@
-﻿#pragma warning disable xUnit1042
+#pragma warning disable xUnit1042
 using AwesomeAssertions;
 using IdsLib;
 using IdsLib.IdsSchema.IdsNodes;
@@ -180,21 +180,35 @@ public class BuildingSmartCompatibilityTests
 	{
 		var x = new Xids();
 		// A minimal specification with an IfcType facet
-		//
 		var t = x.PrepareSpecification(IfcSchemaVersion.IFC2X3);
 		t.Applicability.Facets.Add(new IfcTypeFacet() { IfcType = "IFCWALL" });
 
-
-		// export to a file. This should not change the case of an IfcType facet, which should remain upper case.
+		// Export to a file. Exporting should not mutate the in-memory IfcType casing.
 		var tmpFile = Path.GetTempFileName();
-		x.ExportBuildingSmartIDS(tmpFile);
+		try
+		{
+			x.ExportBuildingSmartIDS(tmpFile);
+			x.AllSpecifications().First().Applicability.Facets.OfType<IfcTypeFacet>().First().IfcType!.IsSingleExact<string>(out var inMemoryName).Should().BeTrue();
+			inMemoryName.Should().Be("IFCWALL", "exporting should not mutate in-memory IfcType casing");
 
-		// Reload and check that the IfcType facet is still upper case
-		x = Xids.LoadBuildingSmartIDS(tmpFile);
+			// Reload preserving / forcing uppercase
+			var reloadedUpper = Xids.LoadBuildingSmartIDS(tmpFile, options: new XidsLoadOptions { IfcTypeCase = IfcTypeCaseMode.UpperCase });
+			reloadedUpper!.AllSpecifications().First().Applicability.Facets.OfType<IfcTypeFacet>().First().IfcType!.IsSingleExact<string>(out var upperName).Should().BeTrue();
+			upperName.Should().Be("IFCWALL", "IfcType should be upper case when UpperCase mode is configured");
 
-		x!.AllSpecifications().First().Applicability.Facets.OfType<IfcTypeFacet>().First().IfcType!.IsSingleExact<string>(out var typename).Should().BeTrue();
-		typename.Should().Be("IFCWALL", "IfcType should be upper case");
+			var reloadedPreserve = Xids.LoadBuildingSmartIDS(tmpFile, options: new XidsLoadOptions { IfcTypeCase = IfcTypeCaseMode.Preserve });
+			reloadedPreserve!.AllSpecifications().First().Applicability.Facets.OfType<IfcTypeFacet>().First().IfcType!.IsSingleExact<string>(out var preservedName).Should().BeTrue();
+			preservedName.Should().Be("IFCWALL", "IfcType should preserve IDS XML uppercase when Preserve mode is configured");
 
+			// Reload with default (CamelCase)
+			var reloadedDefault = Xids.LoadBuildingSmartIDS(tmpFile);
+			reloadedDefault!.AllSpecifications().First().Applicability.Facets.OfType<IfcTypeFacet>().First().IfcType!.IsSingleExact<string>(out var defaultName).Should().BeTrue();
+			defaultName.Should().Be("IfcWall", "default load mode normalizes IfcType to CamelCase");
+		}
+		finally
+		{
+			File.Delete(tmpFile);
+		}
 	}
 
 	[Fact]

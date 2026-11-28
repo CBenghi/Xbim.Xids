@@ -1,4 +1,4 @@
-﻿using IdsLib.IfcSchema;
+using IdsLib.IfcSchema;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
@@ -41,7 +41,7 @@ namespace Xbim.InformationSpecifications.Helpers
 				{
 					if (SchemaInfo.TrySimplifyTopClasses(exacts, schemaVersions, out var top))
 					{
-						type = top.ToList();
+						type = top.Select(t => exacts.FirstOrDefault(e => e.Equals(t, StringComparison.OrdinalIgnoreCase)) ?? t).ToList();
 						includeSubtypes = true;
 						return true;
 					}

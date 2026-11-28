@@ -134,14 +134,17 @@ namespace Xbim.InformationSpecifications
 		}
 
 		/// <inheritdoc />
-		public void Cleanup()
+		public void Cleanup(IfcTypeCaseMode caseMode = IfcTypeCaseMode.CamelCase)
 		{
 			if (!string.IsNullOrWhiteSpace(DataType))
 			{
 				var fnd = SchemaInfo.AllDataTypes.FirstOrDefault(x => x.IfcDataTypeClassName.Equals(DataType, StringComparison.InvariantCultureIgnoreCase));
 				if (fnd != null)
 				{
-					DataType = fnd.IfcDataTypeClassName;
+					if (caseMode == IfcTypeCaseMode.CamelCase)
+						DataType = fnd.IfcDataTypeClassName;
+					else if (caseMode == IfcTypeCaseMode.UpperCase)
+						DataType = fnd.IfcDataTypeClassName.ToUpperInvariant();
 				}
 			}
 		}
