@@ -16,10 +16,10 @@ namespace Xbim.InformationSpecifications
 		/// The string is only evaluated as object upon checking 
 		/// <see cref="IsSatisfiedBy(object, ValueConstraint, bool, ILogger?)"/>
 		/// </summary>
-		/// <param name="value">The value of the constraint, expressed as a string</param>
-		public ExactConstraint(string value)
+		/// <param name="value">The value of the constraint, expressed as a string (null is treated as empty)</param>
+		public ExactConstraint(string? value)
 		{
-			Value = value.Trim();
+			Value = value?.Trim() ?? string.Empty;
 		}
 
 		/// <summary>
